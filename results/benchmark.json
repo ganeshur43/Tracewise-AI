@@ -1,0 +1,114 @@
+{
+  "note": "Synthetic telemetry from tracewise.simulator. Numbers describe the simulator, not production.",
+  "quick": false,
+  "split_sizes": {
+    "train": 25,
+    "val": 31,
+    "test": 62
+  },
+  "test_fault_scenarios": 42,
+  "rca_evaluated_on": 42,
+  "tuned_weights": {
+    "wa": 0.0,
+    "wt": 0.0,
+    "wd": 0.1,
+    "we": 0.9
+  },
+  "detection": {
+    "threshold": {
+      "precision": 1.0,
+      "recall": 0.929,
+      "f1": 0.963,
+      "false_positive_rate": 0.0,
+      "mean_detection_delay_s": 4.5,
+      "median_detection_delay_s": 4.0,
+      "alert_groups": 41,
+      "faults": 42,
+      "detected": 39
+    },
+    "statistical": {
+      "precision": 0.741,
+      "recall": 1.0,
+      "f1": 0.851,
+      "false_positive_rate": 0.0356,
+      "mean_detection_delay_s": 2.1,
+      "median_detection_delay_s": 2.0,
+      "alert_groups": 58,
+      "faults": 42,
+      "detected": 42
+    },
+    "isolation_forest": {
+      "precision": 0.795,
+      "recall": 1.0,
+      "f1": 0.886,
+      "false_positive_rate": 0.05,
+      "mean_detection_delay_s": 6.3,
+      "median_detection_delay_s": 2.0,
+      "alert_groups": 83,
+      "faults": 42,
+      "detected": 42
+    }
+  },
+  "root_cause": {
+    "earliest_onset": {
+      "top1": 0.857,
+      "top3": 0.952
+    },
+    "highest_severity": {
+      "top1": 0.833,
+      "top3": 1.0
+    },
+    "dependency_aware_default_weights": {
+      "top1": 0.905,
+      "top3": 0.976
+    },
+    "dependency_aware_tuned": {
+      "top1": 0.952,
+      "top3": 1.0
+    }
+  },
+  "root_cause_per_fault": {
+    "payment_latency": {
+      "n": 6,
+      "top1": 6,
+      "top3": 6
+    },
+    "db_pool_exhaustion": {
+      "n": 6,
+      "top1": 6,
+      "top3": 6
+    },
+    "cpu_saturation": {
+      "n": 6,
+      "top1": 6,
+      "top3": 6
+    },
+    "memory_pressure": {
+      "n": 6,
+      "top1": 6,
+      "top3": 6
+    },
+    "http_500": {
+      "n": 6,
+      "top1": 6,
+      "top3": 6
+    },
+    "network_delay": {
+      "n": 6,
+      "top1": 4,
+      "top3": 6
+    },
+    "service_unavailable": {
+      "n": 6,
+      "top1": 6,
+      "top3": 6
+    }
+  },
+  "performance": {
+    "statistical_samples_per_s": 45847,
+    "isolation_forest_samples_per_s": 147166,
+    "rca_latency_ms_mean": 0.873,
+    "total_test_samples": 3385200,
+    "runtime_s": 221.2
+  }
+}

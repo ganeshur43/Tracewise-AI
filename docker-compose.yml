@@ -1,0 +1,31 @@
+services:
+  tracewise:
+    build: .
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      TRACEWISE_DATA_DIR: /app/data
+      TRACEWISE_RESULTS_DIR: /app/results
+      TRACEWISE_JWT_SECRET: ${TRACEWISE_JWT_SECRET:-}
+      TRACEWISE_VIEWER_USERNAME: ${TRACEWISE_VIEWER_USERNAME:-}
+      TRACEWISE_VIEWER_PASSWORD: ${TRACEWISE_VIEWER_PASSWORD:-}
+      TRACEWISE_OPERATOR_USERNAME: ${TRACEWISE_OPERATOR_USERNAME:-}
+      TRACEWISE_OPERATOR_PASSWORD: ${TRACEWISE_OPERATOR_PASSWORD:-}
+      TRACEWISE_DATABASE_URL: sqlite:////app/data/tracewise.db
+      TRACEWISE_CORS_ORIGINS: ${TRACEWISE_CORS_ORIGINS:-http://localhost:4173,http://127.0.0.1:4173,http://localhost:5173,http://127.0.0.1:5173}
+    volumes:
+      - tracewise-data:/app/data
+
+  frontend:
+    build: ./frontend
+    ports: ["4173:80"]
+    depends_on:
+      tracewise:
+        condition: service_healthy
+
+volumes:
+  tracewise-data:

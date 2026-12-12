@@ -1,0 +1,57 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TraceWise AI</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mu:#667085;--bd:#e3e6eb;--ok:#1a9d5b;--bad:#d93025;--warn:#e8a200;--ac:#2f5bea}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--tx:#e8ebf0;--mu:#8b93a3;--bd:#2a303b;--ok:#37c27b;--bad:#ff6257;--warn:#f2b929;--ac:#6f93ff}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 20px;border-bottom:1px solid var(--bd);display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+h1{font-size:18px;margin:0 12px 0 0}h2{font-size:14px;margin:0 0 10px}
+main{padding:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));max-width:1400px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;overflow-x:auto}
+select,button,input{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button{background:var(--ac);color:#fff;border:0;cursor:pointer}button.s{background:transparent;color:var(--ac);border:1px solid var(--ac);padding:3px 8px}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 8px;border-bottom:1px solid var(--bd);text-align:left}
+.mu{color:var(--mu)}.pill{padding:2px 8px;border-radius:99px;font-size:12px;color:#fff}.critical{background:var(--bad)}.warning{background:var(--warn)}
+.row{display:grid;grid-template-columns:90px 1fr 60px;align-items:center;gap:8px;margin:4px 0}svg text{fill:var(--tx);font-size:11px}
+.wide{grid-column:1/-1}.sus{border-left:3px solid var(--ac);padding:6px 10px;margin:8px 0}
+</style></head><body>
+<header><h1>TraceWise AI</h1>
+<select id="fault"></select><label><input type="checkbox" id="burst"> traffic burst</label>
+<input id="seed" type="number" value="7" style="width:80px"><button id="run">Run scenario</button>
+<input id="api-key" type="password" placeholder="API key (optional)" autocomplete="off" style="width:150px"><button class="s" id="save-key">save key</button>
+<span class="mu" id="stat">All telemetry is synthetic (simulator with injected faults).</span></header>
+<main>
+<div class="card"><h2>Dependency graph</h2><svg id="graph" viewBox="0 0 420 300" width="100%"></svg><div class="mu" id="truth"></div></div>
+<div class="card"><h2>p95 latency by service (ms)</h2><div id="lat"></div></div>
+<div class="card wide"><h2>Incidents</h2><div id="inc" class="mu">Run a scenario.</div></div>
+<div class="card wide"><h2>Detectors: services flagged</h2><div id="det"></div></div>
+<div class="card wide"><h2>Benchmark (held-out test scenarios)</h2><div id="bench" class="mu">No results/benchmark.json found.</div></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let cur=null;
+const POS={gateway:[210,30],user:[60,110],product:[170,110],order:[290,110],inventory:[230,200],payment:[350,200],database:[210,275]};
+async function j(u,o={}){const key=localStorage.getItem('tracewise_api_key');o.headers={...(o.headers||{}),...(key?{'X-API-Key':key}:{})};const r=await fetch(u,o);if(!r.ok)throw new Error(await r.text());return r.json()}
+function spark(a,w=420,h=36,mark){const m=Math.max(...a)||1;const p=a.map((v,i)=>`${i*w/(a.length-1)},${h-v/m*(h-4)-2}`).join(" ");
+ const x=mark?`<rect x="${mark[0]*w/a.length}" width="${(mark[1]-mark[0])*w/a.length}" height="${h}" fill="var(--bad)" opacity=".12"/>`:"";
+ return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none">${x}<polyline points="${p}" fill="none" stroke="var(--ac)" stroke-width="1.5"/></svg>`}
+function render(d){cur=d;const inc=d.incidents[0],top=inc&&inc.suspects[0].service,aff=new Set(inc?inc.affected:[]);
+ const E=d.edges.map(([a,b])=>`<line x1="${POS[a][0]}" y1="${POS[a][1]}" x2="${POS[b][0]}" y2="${POS[b][1]}" stroke="var(--mu)" opacity=".5"/>`).join("");
+ const N=d.services.map(s=>{const c=s===top?"var(--bad)":aff.has(s)?"var(--warn)":"var(--ok)";const [x,y]=POS[s];
+  return `<g><circle cx="${x}" cy="${y}" r="20" fill="${c}"/><text x="${x}" y="${y+34}" text-anchor="middle">${s}</text></g>`}).join("");
+ $("graph").innerHTML=E+N;
+ $("truth").textContent=d.truth.root?`Ground truth (injected): ${d.truth.root}, t=${d.truth.start}-${d.truth.end}s. Red = top suspect, amber = alerting.`:"Ground truth: no fault injected"+(d.truth.burst?" (traffic burst)":"")+".";
+ const mark=d.truth.start!=null?[d.truth.start,d.truth.end]:null;
+ $("lat").innerHTML=d.services.map(s=>`<div class="row"><span>${s}</span>${spark(d.series[s].p95,420,36,mark)}<span class="mu">${Math.max(...d.series[s].p95).toFixed(0)}</span></div>`).join("");
+ $("det").innerHTML=`<table><tr><th>detector</th><th>services flagged during scenario</th></tr>`+Object.entries(d.alerts).map(([k,v])=>`<tr><td>${k}</td><td>${v.join(", ")||"<span class=mu>none</span>"}</td></tr>`).join("")+"</table>";
+ $("inc").innerHTML=d.incidents.length?d.incidents.map(i=>`<div><b>${i.id}</b> <span class="pill ${i.severity}">${i.severity}</span> detected t=${i.detected_at}s · affected: ${i.affected.join(", ")} · status: <b id="st-${i.id}">${i.status}</b>
+  <button class="s" onclick="act('${i.id}','ack')">acknowledge</button> <button class="s" onclick="act('${i.id}','resolve')">resolve</button>
+  ${i.suspects.map((s,n)=>`<div class="sus"><b>#${n+1} ${s.service}</b> score ${s.score} <span class="mu">A=${s.components.A} T=${s.components.T} D=${s.components.D} E=${s.components.E}</span>
+   <ul>${s.evidence.map(e=>`<li>${e}</li>`).join("")}</ul><span class="mu">Next: ${s.next_steps.join("; ")}</span><br><span class="mu">${s.caveat}</span></div>`).join("")}</div>`).join("<hr>"):"No incident detected.";}
+async function act(id,a){try{const r=await j(`/api/incidents/${id}/${a}`,{method:"POST"});$("st-"+id).textContent=r.status}catch(e){alert(e.message)}}
+async function loadBench(){try{const b=await j("/api/benchmark");const t=(h,rows)=>`<table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table>`;
+ $("bench").innerHTML=t(["detector","precision","recall","F1","FPR","mean delay s"],Object.entries(b.detection).map(([k,d])=>[k,d.precision,d.recall,d.f1,d.false_positive_rate,d.mean_detection_delay_s]))+"<br>"+
+ t(["root-cause method","top-1","top-3"],Object.entries(b.root_cause).map(([k,d])=>[k,d.top1,d.top3]))+`<p class="mu">${b.note} RCA evaluated on ${b.rca_evaluated_on} detected faults.</p>`}catch(e){}}
+async function init(){const f=await j("/api/faults");$("fault").innerHTML='<option value="">(none: normal traffic)</option>'+Object.keys(f).map(k=>`<option>${k}</option>`).join("");$("fault").value="payment_latency";$("api-key").value=localStorage.getItem('tracewise_api_key')||"";loadBench()}
+$("save-key").onclick=()=>{const key=$("api-key").value.trim();if(key)localStorage.setItem('tracewise_api_key',key);else localStorage.removeItem('tracewise_api_key');$("stat").textContent="API key saved in this browser — synthetic data"};
+$("run").onclick=async()=>{$("stat").textContent="running…";try{render(await j("/api/scenario",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fault:$("fault").value||null,seed:+$("seed").value,burst:$("burst").checked})}));$("stat").textContent="done — synthetic data"}catch(e){$("stat").textContent="error: "+e.message}};init();
+</script></body></html>
